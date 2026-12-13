@@ -19,9 +19,10 @@ export function tiltAngles({
   const relativeX = (pointerX - geometry.left) / geometry.width - 0.5;
   const relativeY = (pointerY - geometry.top) / geometry.height - 0.5;
   const clamp = (value: number) => Math.max(-max, Math.min(max, value));
+  const clean = (value: number) => (value === 0 ? 0 : value);
 
   return {
-    rotateX: clamp(-relativeY * max * 2),
-    rotateY: clamp(relativeX * max * 2),
+    rotateX: clean(clamp(-relativeY * max * 2)),
+    rotateY: clean(clamp(relativeX * max * 2)),
   };
 }
