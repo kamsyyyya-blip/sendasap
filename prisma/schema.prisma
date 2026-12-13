@@ -1,0 +1,127 @@
+// Sendasap data model.
+//
+// This workspace runs on SQLite because no PostgreSQL server is available in
+// the build environment. Every field below is PostgreSQL-compatible: for
+// production, change `provider` to "postgresql", point DATABASE_URL at your
+// Postgres instance, and run `npx prisma migrate deploy`.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Profile + credentials + role. Mirrors the `profiles` table in the spec.
+model User {
+  id                String               @id @default(uuid())
+  email             String               @unique
+  passwordHash      String
+  fullName          String?
+  phoneNumber       String?
+  role              String               @default("user") // "user" | "admin"
+  notifyStatus      Boolean              @default(true)
+  notifyProcurement Boolean              @default(true)
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+  shipments         Shipment[]
+  procurementRequests ProcurementRequest[]
+  notifications     Notification[]
+  statusEvents      ShipmentStatusEvent[]
+}
+
+model Shipment {
+  id             String                @id @default(uuid())
+  userId         String
+  user           User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trackingNumber String                @unique
+  origin         String
+  destination    String                @default("Lagos, Nigeria")
+  freightType    String // "express" | "ground" | "cargo"
+  status         String                @default("PENDING")
+  customsNotes   String?
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+  events         ShipmentStatusEvent[]
+
+  @@index([userId])
+  @@index([status])
+}
+
+// Immutable audit trail for every shipment status change.
+model ShipmentStatusEvent {
+  id          String   @id @default(uuid())
+  shipmentId  String
+  shipment    Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  status      String
+  note        String?
+  createdById String?
+  createdBy   User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+
+  @@index([shipmentId])
+}
+
+model ProcurementRequest {
+  id            String   @id @default(uuid())
+  requestNumber String   @unique
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productName   String
+  sourceUrl     String?
+  quantity      Int
+  description   String
+  status        String   @default("sourcing") // sourcing | quoted | ordered | completed
+  adminNotes    String?
+  quotedAmount  Int? // naira
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([userId])
+  @@index([status])
+}
+
+model Notification {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  message   String
+  href      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt])
+}
+
+// Public website submissions. These are not tied to a portal account.
+model QuoteRequest {
+  id                 String   @id @default(uuid())
+  reference          String   @unique
+  fullName           String
+  email              String
+  phone              String
+  service            String
+  productDescription String
+  quantity           String
+  originCountry      String
+  additionalInfo     String?
+  status             String   @default("new")
+  createdAt          DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model ContactMessage {
+  id        String   @id @default(uuid())
+  fullName  String
+  email     String
+  phone     String?
+  subject   String?
+  message   String
+  status    String   @default("new")
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
